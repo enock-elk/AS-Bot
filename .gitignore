@@ -1,0 +1,11 @@
+node_modules/
+auth/storageState.json
+auth/chrome-bot-profile/
+auth/chrome-clones/
+auth/chromeSettings.json
+auth/macros/
+screenshots/*.png
+screenshots/test-results/
+.DS_Store
+Thumbs.db
+*.log

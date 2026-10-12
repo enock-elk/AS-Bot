@@ -1,0 +1,21 @@
+{
+  "name": "as-bot-tester",
+  "version": "1.2.2",
+  "description": "OneSpace Automation for ActuarySpace",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "node scripts/smoke.js",
+    "install:browsers": "npx playwright install chromium",
+    "postinstall": "npx playwright install chromium"
+  },
+  "keywords": ["qa", "playwright", "electron", "actuaryspace"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

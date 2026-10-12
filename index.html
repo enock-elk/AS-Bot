@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OneSpace Automation</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div>
+            <h1>OneSpace Automation <span id="appVersion" class="version"></span></h1>
+            <p class="subtitle">Browser QA and repeatable workflows</p>
+          </div>
+        </div>
+        <div class="header-meta">
+          <div class="status-pill" id="sessionPill" title="Login session status">No session</div>
+          <div class="status-pill" id="runPill" title="Runner status">Idle</div>
+        </div>
+      </header>
+
+      <section class="target">
+        <label class="field grow" for="targetInput">
+          Default website
+          <input id="targetInput" type="url" value="https://actuaryspace.co.za/" spellcheck="false" />
+        </label>
+        <button id="btnApplyTarget" class="btn">Save target</button>
+        <a id="targetUrl" href="https://actuaryspace.co.za/" target="_blank" rel="noreferrer">Open</a>
+        <span class="target-note">ActuarySpace is the default; activity and macros may continue on other tabs and sites.</span>
+      </section>
+
+      <section class="controls">
+        <div class="group span-2" id="profileGroup">
+          <h2>1 · Choose a Chrome profile</h2>
+          <div class="btn-row duration-row">
+            <label class="field grow">
+              Use profile
+              <select id="profileSelect"></select>
+            </label>
+            <button id="btnApplyProfile" class="btn">Apply</button>
+            <button id="btnCloneProfile" class="btn accent">Clone Profile from Chrome</button>
+          </div>
+          <p class="hint" id="profileHint">
+            Clone a profile once so the bot can use it without touching your everyday Chrome data.
+          </p>
+        </div>
+
+        <div class="group" id="sessionGroup">
+          <h2>2 · Confirm sign-in</h2>
+          <div class="btn-row">
+            <button id="btnSaveLogin" class="btn primary">Open OneSpace</button>
+            <button id="btnConfirmLogin" class="btn accent" disabled>Confirm Session</button>
+            <button id="btnCloseSite" class="btn ghost" disabled>Close OneSpace</button>
+            <button id="btnScreenshots" class="btn ghost">View Screenshots</button>
+          </div>
+          <p class="hint">Open OneSpace, sign in if needed, then confirm. The window remains open.</p>
+        </div>
+
+        <div class="group span-2">
+          <h2>3A · Record a workflow</h2>
+          <div class="btn-row duration-row">
+            <label class="field grow">
+              Recording name
+              <input id="recordingName" type="text" maxlength="60" placeholder="Name this recording" />
+            </label>
+            <label class="field">
+              Observe
+              <select id="trainSecondsSelect">
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="15" selected>15 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="60">60 seconds</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </label>
+            <label class="field custom-minutes hidden" id="customTrainWrap">
+              Seconds
+              <input type="number" id="customTrainSeconds" min="1" max="60" value="5" />
+            </label>
+            <button id="btnSaveRecording" class="btn">Save</button>
+            <button id="btnStartTrain" class="btn accent">Start Training</button>
+          </div>
+          <div id="recordingList" class="recording-list" aria-label="Saved recordings"></div>
+          <p class="hint" id="macroHint">
+            Train the workflow, enter its name, then press Save. Saved tests are listed below.
+          </p>
+        </div>
+
+        <section class="group timer-tile" aria-live="polite">
+          <h2>Simulation</h2>
+          <div id="simRemaining" class="timer-remaining">--:--</div>
+          <p id="simStarted" class="timer-meta">Started: not running</p>
+          <p id="simEnds" class="timer-meta">Ends: —</p>
+          <p id="simDuration" class="timer-meta">Duration: —</p>
+        </section>
+
+        <div class="group span-2">
+          <h2>3B · Run activity</h2>
+          <div class="btn-row duration-row">
+            <label class="field">
+              Duration
+              <select id="durationSelect">
+                <option value="1" selected>1 minute</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="20">20 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="45">45 minutes</option>
+                <option value="60">60 minutes</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </label>
+            <label class="field custom-minutes hidden" id="customMinutesWrap">
+              Minutes
+              <input type="number" id="customMinutes" min="1" max="60" value="25" />
+            </label>
+            <label class="field grow">
+              Saved test
+              <select id="activityRecordingSelect"></select>
+            </label>
+            <label class="field">
+              Mode
+              <select id="activityModeSelect">
+                <option value="macro" selected>Replay my recorded workflow</option>
+                <option value="explore">Random exploration (experimental)</option>
+              </select>
+            </label>
+            <button id="btnStartActivity" class="btn primary">Start Activity</button>
+            <button id="btnStopTests" class="btn danger" disabled>Stop</button>
+          </div>
+          <p class="hint">
+            Choose a saved test from the list above, then start the activity.
+          </p>
+        </div>
+
+        <div class="group">
+          <h2>Quick QA checks</h2>
+          <div class="btn-row">
+            <button id="btnRunTests" class="btn">Run Test Suite Once</button>
+            <label class="loop">
+              <input type="checkbox" id="loopTests" />
+              Repeat
+              <input type="number" id="maxLoops" min="1" max="50" value="3" />
+              ×
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="console-panel">
+        <div class="console-header">
+          <h2>Live Log</h2>
+          <div class="btn-row">
+            <button id="btnClearLog" class="btn ghost small">Clear</button>
+          </div>
+        </div>
+        <div id="log" class="log" aria-live="polite"></div>
+      </section>
+    </div>
+    <script src="renderer.js"></script>
+  </body>
+</html>

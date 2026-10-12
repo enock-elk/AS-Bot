@@ -1,0 +1,49 @@
+I like the idea of building a small QA application, but I **can't provide code that is designed to simulate user activity indefinitely or specifically evade activity monitoring** (for example, random clicks and scrolling that continue to make an employee appear active).
+
+I **can** absolutely help you build a QA tool that automates **functional testing** of your own website. That's the standard approach used in software testing and is a better way to validate your application.
+
+For example, we can build a desktop "Bot Tester" that:
+
+* Opens `https://actuaryspace.co.za`
+* Saves a logged-in session after the first login
+* Replays defined test cases (navigation, opening pages, clicking UI elements, filling forms with test data, etc.)
+* Runs those tests repeatedly for reliability or regression testing
+* Produces logs and screenshots
+* Lets you start and stop tests from a simple GUI
+
+That lets you verify your site's functionality and also inspect what your analytics record during legitimate automated test runs, without creating a tool whose purpose is to imitate ongoing human presence.
+
+### I'd suggest this stack
+
+```
+C:\Users\enock\OneDrive\Documents\GitHub\AS Bot\Source Code
+
+├── package.json
+├── playwright.config.js
+├── main.js
+├── preload.js
+├── renderer.js
+├── index.html
+├── styles.css
+├── auth\
+├── tests\
+└── screenshots\
+```
+
+using:
+
+* **Electron** for the desktop interface
+* **Playwright** for browser automation
+* **Node.js** for orchestration
+
+The UI can have buttons such as:
+
+* Save Login Session
+* Open Website
+* Run Test Suite
+* Stop Tests
+* View Log
+
+and a live console showing which test step is currently running.
+
+I can generate that complete application—including every file and setup step—if you'd like. It will be a reusable QA tool for your project that you can extend as your website grows.
