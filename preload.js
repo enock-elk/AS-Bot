@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('asBot', {
   startTrain: (options) => ipcRenderer.invoke('start-train', options),
   renameRecording: (id, name) => ipcRenderer.invoke('rename-recording', id, name),
   selectRecording: (id) => ipcRenderer.invoke('select-recording', id),
+  saveSequence: (spec) => ipcRenderer.invoke('save-sequence', spec),
+  captureClick: () => ipcRenderer.invoke('capture-click'),
   stopTests: () => ipcRenderer.invoke('stop-tests'),
   openScreenshots: () => ipcRenderer.invoke('open-screenshots'),
   openSessionFile: () => ipcRenderer.invoke('open-session-file'),

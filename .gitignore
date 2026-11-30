@@ -1,9 +1,11 @@
 node_modules/
+dist/
 auth/storageState.json
 auth/chrome-bot-profile/
 auth/chrome-clones/
 auth/chromeSettings.json
 auth/macros/
+auth/logs/
 screenshots/*.png
 screenshots/test-results/
 .DS_Store

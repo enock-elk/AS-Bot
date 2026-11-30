@@ -26,14 +26,19 @@
         </div>
       </header>
 
-      <section class="target">
-        <label class="field grow" for="targetInput">
+      <section class="target accordion collapsed" id="targetSection">
+        <button type="button" class="accordion-toggle" id="targetToggle" aria-expanded="false" aria-controls="targetBody">
           Default website
-          <input id="targetInput" type="url" value="https://actuaryspace.co.za/" spellcheck="false" />
-        </label>
-        <button id="btnApplyTarget" class="btn">Save target</button>
-        <a id="targetUrl" href="https://actuaryspace.co.za/" target="_blank" rel="noreferrer">Open</a>
-        <span class="target-note">ActuarySpace is the default; activity and macros may continue on other tabs and sites.</span>
+        </button>
+        <div class="accordion-body" id="targetBody" hidden>
+          <label class="field grow" for="targetInput">
+            Website
+            <input id="targetInput" type="url" value="https://actuaryspace.co.za/" spellcheck="false" />
+          </label>
+          <button id="btnApplyTarget" class="btn">Save target</button>
+          <a id="targetUrl" href="https://actuaryspace.co.za/" target="_blank" rel="noreferrer">Open</a>
+          <span class="target-note">ActuarySpace is the default; activity and macros may continue on other tabs and sites.</span>
+        </div>
       </section>
 
       <section class="controls">
@@ -52,15 +57,19 @@
           </p>
         </div>
 
-        <div class="group" id="sessionGroup">
-          <h2>2 · Confirm sign-in</h2>
-          <div class="btn-row">
-            <button id="btnSaveLogin" class="btn primary">Open OneSpace</button>
-            <button id="btnConfirmLogin" class="btn accent" disabled>Confirm Session</button>
-            <button id="btnCloseSite" class="btn ghost" disabled>Close OneSpace</button>
-            <button id="btnScreenshots" class="btn ghost">View Screenshots</button>
+        <div class="group accordion collapsed" id="sessionGroup">
+          <button type="button" class="accordion-toggle" id="sessionToggle" aria-expanded="false" aria-controls="sessionBody">
+            2 · Confirm sign-in
+          </button>
+          <div class="accordion-body" id="sessionBody" hidden>
+            <div class="btn-row">
+              <button id="btnSaveLogin" class="btn primary">Open OneSpace</button>
+              <button id="btnConfirmLogin" class="btn accent" disabled>Confirm Session</button>
+              <button id="btnCloseSite" class="btn ghost" disabled>Close OneSpace</button>
+              <button id="btnScreenshots" class="btn ghost">View Screenshots</button>
+            </div>
+            <p class="hint">Open OneSpace, sign in if needed, then confirm. The window remains open.</p>
           </div>
-          <p class="hint">Open OneSpace, sign in if needed, then confirm. The window remains open.</p>
         </div>
 
         <div class="group span-2">
@@ -95,11 +104,13 @@
         </div>
 
         <section class="group timer-tile" aria-live="polite">
-          <h2>Simulation</h2>
+          <h2 class="timer-title">Simulation</h2>
           <div id="simRemaining" class="timer-remaining">--:--</div>
-          <p id="simStarted" class="timer-meta">Started: not running</p>
-          <p id="simEnds" class="timer-meta">Ends: —</p>
-          <p id="simDuration" class="timer-meta">Duration: —</p>
+          <div class="timer-side">
+            <p id="simStarted" class="timer-meta">Started: not running</p>
+            <p id="simEnds" class="timer-meta">Ends: —</p>
+            <p id="simDuration" class="timer-meta">Duration: —</p>
+          </div>
         </section>
 
         <div class="group span-2">
@@ -116,12 +127,14 @@
                 <option value="30">30 minutes</option>
                 <option value="45">45 minutes</option>
                 <option value="60">60 minutes</option>
+                <option value="90">90 minutes</option>
+                <option value="120">120 minutes</option>
                 <option value="custom">Custom…</option>
               </select>
             </label>
             <label class="field custom-minutes hidden" id="customMinutesWrap">
               Minutes
-              <input type="number" id="customMinutes" min="1" max="60" value="25" />
+              <input type="number" id="customMinutes" min="1" max="120" value="25" />
             </label>
             <label class="field grow">
               Saved test
@@ -131,14 +144,51 @@
               Mode
               <select id="activityModeSelect">
                 <option value="macro" selected>Replay my recorded workflow</option>
+                <option value="sequence">Programmed sequence</option>
                 <option value="explore">Random exploration (experimental)</option>
               </select>
+            </label>
+            <label class="loop" id="progressWrap">
+              <input type="checkbox" id="progressClicks" />
+              Progress
             </label>
             <button id="btnStartActivity" class="btn primary">Start Activity</button>
             <button id="btnStopTests" class="btn danger" disabled>Stop</button>
           </div>
-          <p class="hint">
-            Choose a saved test from the list above, then start the activity.
+          <div id="sequenceFields" class="sequence-fields hidden">
+            <label class="field">
+              From
+              <input type="number" id="sequenceFrom" value="1" />
+            </label>
+            <label class="field">
+              To
+              <input type="number" id="sequenceTo" value="50" />
+            </label>
+            <label class="field">
+              Step
+              <input type="number" id="sequenceStep" min="1" value="1" />
+            </label>
+            <label class="field">
+              Type
+              <input type="text" id="sequenceTemplate" value="{n}" maxlength="80" />
+            </label>
+            <label class="field">
+              Then press
+              <select id="sequenceKey">
+                <option value="Enter" selected>Enter</option>
+                <option value="Tab">Tab</option>
+                <option value="ArrowDown">Arrow down</option>
+                <option value="ArrowUp">Arrow up</option>
+                <option value="ArrowLeft">Arrow left</option>
+                <option value="ArrowRight">Arrow right</option>
+              </select>
+            </label>
+            <button id="btnCaptureClick" class="btn" type="button">Capture starting click</button>
+            <button id="btnSaveSequence" class="btn" type="button">Save sequence</button>
+            <p id="sequenceClickHint" class="hint">Click the first cell once, then the sequence types forward. {n} becomes 1, 2, 3…</p>
+          </div>
+          <p class="hint" id="activityHint">
+            Choose a saved test from the list above, then start the activity. Progress skips the opening click after the first pass.
           </p>
         </div>
 
@@ -160,6 +210,15 @@
         <div class="console-header">
           <h2>Live Log</h2>
           <div class="btn-row">
+            <label class="field">
+              Show
+              <select id="logFilter">
+                <option value="all" selected>All</option>
+                <option value="training">Training</option>
+                <option value="activity">Activity</option>
+                <option value="saved">Saved</option>
+              </select>
+            </label>
             <button id="btnClearLog" class="btn ghost small">Clear</button>
           </div>
         </div>

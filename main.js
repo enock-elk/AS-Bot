@@ -8,13 +8,16 @@ const { BrowserSession } = require('./lib/session');
 const { TestSuiteRunner } = require('./tests/suite');
 const { ActivityRunner, clampDurationMinutes } = require('./tests/activity');
 const { MacroTrainer } = require('./tests/trainer');
-const { getMacroInfo, clampObserveSeconds, renameRecording, selectRecording } = require('./lib/macro');
+const { getMacroInfo, clampObserveSeconds, renameRecording, selectRecording, saveSequence, loadMacro, attachRecorder, detachRecorder } = require('./lib/macro');
 const { SCREENSHOTS_DIR, STORAGE_STATE } = require('./lib/paths');
 const { loadSettings } = require('./lib/chromeProfiles');
 
 const ELECTRON_CDP_PORT = 9224;
 app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1');
 app.commandLine.appendSwitch('remote-debugging-port', String(ELECTRON_CDP_PORT));
+if (process.platform === 'win32') {
+  app.setAppUserModelId('za.co.actuaryspace.onespace-automation');
+}
 
 let mainWindow = null;
 let siteWindow = null;
@@ -351,8 +354,8 @@ ipcMain.handle('run-activity', async (_event, options = {}) => {
   }
 
   const durationMinutes = clampDurationMinutes(options.durationMinutes);
-  const mode = options.mode === 'macro' ? 'macro' : 'explore';
-  if (mode === 'macro') {
+  const mode = options.mode === 'macro' || options.mode === 'sequence' ? options.mode : 'explore';
+  if (mode === 'macro' || mode === 'sequence') {
     if (!options.recordingId) {
       return { ok: false, error: 'Choose a saved test first' };
     }
@@ -362,12 +365,20 @@ ipcMain.handle('run-activity', async (_event, options = {}) => {
       return { ok: false, error: err.message };
     }
   }
+  const selectedName = mode === 'explore' ? 'explore' : (loadMacro()?.name || 'saved test');
   pushStatus();
-  logger.info(`Starting timed activity for ${durationMinutes} minute(s) [${mode}]…`);
+  logger.info(
+    `Starting timed activity for ${durationMinutes} minute(s) [${mode}] · ${selectedName}`,
+    'activity'
+  );
   setTimeout(pushStatus, 250);
 
   try {
-    const summary = await activity.run({ durationMinutes, mode });
+    const summary = await activity.run({
+      durationMinutes,
+      mode,
+      progress: mode === 'macro' && Boolean(options.progress),
+    });
     pushStatus();
     return { ok: Boolean(summary?.ok), summary };
   } catch (err) {
@@ -380,6 +391,7 @@ ipcMain.handle('run-activity', async (_event, options = {}) => {
 ipcMain.handle('rename-recording', async (_event, id, name) => {
   try {
     const recording = renameRecording(id, name);
+    logger.success(`Saved test: ${recording.name}`, 'saved');
     pushStatus();
     return { ok: true, recording };
   } catch (err) {
@@ -395,6 +407,44 @@ ipcMain.handle('select-recording', async (_event, id) => {
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('save-sequence', async (_event, spec = {}) => {
+  if (isBusy()) return { ok: false, error: 'Stop the current run before saving a sequence' };
+  try {
+    const sequence = saveSequence(spec);
+    logger.success(
+      `Saved sequence: ${sequence.name} (${sequence.sequence.end >= sequence.sequence.start ? 'forward' : 'backward'} ${sequence.sequence.start} to ${sequence.sequence.end})`,
+      'saved'
+    );
+    pushStatus();
+    return { ok: true, sequence };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('capture-click', async () => {
+  if (isBusy()) return { ok: false, error: 'Stop the current run before capturing a click' };
+  let captured = null;
+  let page = null;
+  try {
+    ({ page } = await session.ensureOpen({ navigate: false }));
+    await attachRecorder(page, (action) => {
+      if (!captured && action?.type === 'click') captured = action;
+    });
+    const started = Date.now();
+    while (!captured && Date.now() - started < 20000) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    if (!captured) return { ok: false, error: 'No click captured. Click the starting cell in OneSpace.' };
+    logger.success('Captured starting click for a sequence', 'saved');
+    return { ok: true, click: captured };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    if (page) await detachRecorder(page).catch(() => {});
   }
 });
 

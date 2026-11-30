@@ -1,6 +1,6 @@
 const { TARGET_URL } = require('../lib/paths');
 const { screenshot } = require('../lib/browser');
-const { hasMacro, replayMacro, getMacroInfo } = require('../lib/macro');
+const { hasMacro, replayMacro, getMacroInfo, loadMacro, runSequence } = require('../lib/macro');
 
 const SKIP =
   /log\s*out|sign\s*out|sign in with google|delete|remove|pay|cancel\s*account|unsubscribe|clear\s*all|archive|dismiss|add\s+(a\s+)?card/i;
@@ -10,7 +10,7 @@ const PREFER =
 function clampDurationMinutes(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 15;
-  return Math.min(60, Math.max(1, Math.round(n)));
+  return Math.min(120, Math.max(1, Math.round(n)));
 }
 
 function formatRemaining(ms) {
@@ -160,16 +160,23 @@ class ActivityRunner {
     this.logger.warn('Stop requested — finishing current action, then stopping');
   }
 
-  async run({ durationMinutes = 15, mode = 'explore' } = {}) {
+  async run({ durationMinutes = 15, mode = 'explore', progress = false } = {}) {
     if (this.running) {
       throw new Error('Activity runner is already running');
     }
 
     const minutes = clampDurationMinutes(durationMinutes);
-    const runMode = mode === 'macro' ? 'macro' : 'explore';
+    const runMode = mode === 'macro' || mode === 'sequence' ? mode : 'explore';
+    const selected = runMode === 'explore' ? null : loadMacro();
 
+    if (runMode === 'macro' && selected?.kind === 'sequence') {
+      throw new Error('That saved test is a sequence. Choose Programmed sequence.');
+    }
     if (runMode === 'macro' && !hasMacro()) {
       throw new Error('No trained macro found. Use Train / Observe first.');
+    }
+    if (runMode === 'sequence' && selected?.kind !== 'sequence') {
+      throw new Error('Choose a programmed sequence first.');
     }
 
     this.running = true;
@@ -211,8 +218,17 @@ class ActivityRunner {
         return { ok: false, cycles, clicks, reason: 'logged_out', mode: runMode };
       }
 
-      const macroInfo = runMode === 'macro' ? getMacroInfo() : null;
-      if (macroInfo) {
+      const macroInfo = runMode === 'explore' ? null : getMacroInfo();
+      if (runMode === 'sequence') {
+        this.logger.success(
+          `Running sequence "${macroInfo.name}" (${macroInfo.actionCount} value(s)) forward`
+        );
+        const result = await runSequence(page, selected.sequence, this.logger, {
+          shouldStop: () => this.stopped || Date.now() >= this.endsAt,
+        });
+        cycles = 1;
+        clicks = result.played;
+      } else if (macroInfo) {
         this.logger.success(
           `Replaying trained macro (${macroInfo.actionCount} action(s)) in a loop on the current page`
         );
@@ -220,7 +236,7 @@ class ActivityRunner {
         this.logger.success('Starting explore loop on the current page (no periodic reload)');
       }
 
-      while (!this.stopped && Date.now() < this.endsAt) {
+      while (runMode !== 'sequence' && !this.stopped && Date.now() < this.endsAt) {
         cycles += 1;
         const remaining = this.endsAt - Date.now();
         this.logger.info(`── Cycle ${cycles} | remaining ${formatRemaining(remaining)} ──`);
@@ -228,6 +244,7 @@ class ActivityRunner {
         if (runMode === 'macro') {
           const result = await replayMacro(page, this.logger, {
             shouldStop: () => this.stopped || Date.now() >= this.endsAt,
+            skipOpeningClick: Boolean(progress) && cycles > 1,
           });
           clicks += result.played;
           this.logger.info(`Macro cycle dispatched ${result.played}/${result.total} action(s)`);
@@ -282,9 +299,11 @@ class ActivityRunner {
         }
       }
 
-      const reason = this.stopped ? 'stopped' : 'duration_elapsed';
+      const reason = this.stopped
+        ? 'stopped'
+        : (runMode === 'sequence' && Date.now() < this.endsAt ? 'sequence_complete' : 'duration_elapsed');
       this.logger.success(
-        `═══ Activity finished (${reason}): ${cycles} cycle(s), ${clicks} action(s), mode=${runMode} ═══`
+        `═══ Activity finished (${reason}): ${cycles} cycle(s), ${clicks} action(s), mode=${runMode}, test=${macroInfo?.name || 'none'} ═══`
       );
       return { ok: true, cycles, clicks, reason, durationMinutes: minutes, mode: runMode };
     } finally {

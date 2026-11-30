@@ -1,19 +1,72 @@
 {
   "name": "as-bot-tester",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "OneSpace Automation for ActuarySpace",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "smoke": "node scripts/smoke.js",
     "install:browsers": "npx playwright install chromium",
-    "postinstall": "npx playwright install chromium"
+    "postinstall": "npx playwright install chromium",
+    "dist": "electron-builder --win --x64",
+    "dist:dir": "electron-builder --win --x64 --dir"
   },
   "keywords": ["qa", "playwright", "electron", "actuaryspace"],
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^33.2.0"
+    "electron": "^33.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "za.co.actuaryspace.onespace-automation",
+    "productName": "OneSpace Automation",
+    "executableName": "OneSpace Automation",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!auth/**",
+      "!screenshots/**",
+      "!scripts/**",
+      "!bot plan.txt",
+      "!playwright.config.js",
+      "!**/*.bat",
+      "!**/*.vbs",
+      "!**/*.md",
+      "!**/.git/**",
+      "!**/{.gitignore,.gitattributes,.DS_Store,Thumbs.db}",
+      "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}",
+      "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}",
+      "!**/node_modules/.bin/**"
+    ],
+    "asarUnpack": [
+      "**/node_modules/playwright/**",
+      "**/node_modules/playwright-core/**"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OneSpace Automation",
+      "artifactName": "OneSpace-Automation-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "OneSpace-Automation-${version}-portable.${ext}"
+    }
   },
   "dependencies": {
     "playwright": "^1.49.0"

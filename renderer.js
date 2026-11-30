@@ -38,8 +38,23 @@ const els = {
   customTrainWrap: document.getElementById('customTrainWrap'),
   customTrainSeconds: document.getElementById('customTrainSeconds'),
   activityModeSelect: document.getElementById('activityModeSelect'),
+  progressWrap: document.getElementById('progressWrap'),
+  progressClicks: document.getElementById('progressClicks'),
+  sequenceFields: document.getElementById('sequenceFields'),
+  sequenceFrom: document.getElementById('sequenceFrom'),
+  sequenceTo: document.getElementById('sequenceTo'),
+  sequenceStep: document.getElementById('sequenceStep'),
+  sequenceTemplate: document.getElementById('sequenceTemplate'),
+  sequenceKey: document.getElementById('sequenceKey'),
+  sequenceClickHint: document.getElementById('sequenceClickHint'),
+  btnCaptureClick: document.getElementById('btnCaptureClick'),
+  btnSaveSequence: document.getElementById('btnSaveSequence'),
+  logFilter: document.getElementById('logFilter'),
   log: document.getElementById('log'),
 };
+
+let logFilter = 'all';
+let pendingStartClick = null;
 
 let countdownTimer = null;
 let latestStatus = null;
@@ -66,6 +81,8 @@ function appendLog(entry) {
     <span class="msg"></span>
   `;
   row.querySelector('.msg').textContent = entry.message;
+  row.dataset.category = entry.category || 'other';
+  row.hidden = logFilter !== 'all' && row.dataset.category !== logFilter;
   els.log.appendChild(row);
   els.log.scrollTop = els.log.scrollHeight;
 }
@@ -74,7 +91,7 @@ function selectedDurationMinutes() {
   if (els.durationSelect.value === 'custom') {
     const n = Number(els.customMinutes.value);
     if (!Number.isFinite(n)) return 15;
-    return Math.min(60, Math.max(1, Math.round(n)));
+    return Math.min(120, Math.max(1, Math.round(n)));
   }
   return Number(els.durationSelect.value) || 15;
 }
@@ -151,9 +168,14 @@ function renderRecordings(macro) {
       name.textContent = recording.name;
       const meta = document.createElement('span');
       meta.className = 'recording-meta';
-      meta.textContent = `${recording.actionCount} action(s)`;
+      meta.textContent = recording.kind === 'sequence'
+        ? `${recording.actionCount} value(s)`
+        : `${recording.actionCount} action(s)`;
       row.append(name, meta);
       row.addEventListener('click', async () => {
+        if (recording.kind === 'sequence') els.activityModeSelect.value = 'sequence';
+        else if (els.activityModeSelect.value === 'sequence') els.activityModeSelect.value = 'macro';
+        syncActivityMode();
         const result = await window.asBot.selectRecording(recording.id);
         if (!result.ok) {
           appendLog({ time: new Date().toISOString(), level: 'error', message: result.error });
@@ -164,7 +186,7 @@ function renderRecordings(macro) {
     }
   }
 
-  const signature = recordings.map((recording) => `${recording.id}:${recording.name}:${recording.actionCount}`).join('|');
+  const signature = recordings.map((recording) => `${recording.id}:${recording.kind}:${recording.name}:${recording.actionCount}`).join('|');
   if (els.activityRecordingSelect.dataset.signature !== signature) {
     els.activityRecordingSelect.innerHTML = '';
     if (!recordings.length) {
@@ -176,7 +198,9 @@ function renderRecordings(macro) {
     for (const recording of recordings) {
       const option = document.createElement('option');
       option.value = recording.id;
-      option.textContent = `${recording.name} · ${recording.actionCount} action(s)`;
+      option.textContent = recording.kind === 'sequence'
+        ? `${recording.name} · ${recording.actionCount} value(s)`
+        : `${recording.name} · ${recording.actionCount} action(s)`;
       els.activityRecordingSelect.appendChild(option);
     }
     els.activityRecordingSelect.dataset.signature = signature;
@@ -322,6 +346,14 @@ function applyStatus(status) {
   els.trainSecondsSelect.disabled = busy;
   els.customTrainSeconds.disabled = busy;
   els.activityModeSelect.disabled = busy;
+  els.progressClicks.disabled = busy;
+  els.btnCaptureClick.disabled = busy;
+  els.btnSaveSequence.disabled = busy;
+  els.sequenceFrom.disabled = busy;
+  els.sequenceTo.disabled = busy;
+  els.sequenceStep.disabled = busy;
+  els.sequenceTemplate.disabled = busy;
+  els.sequenceKey.disabled = busy;
   els.targetInput.disabled = busy;
   els.btnApplyTarget.disabled = busy;
   els.profileSelect.disabled = busy || status.siteOpen;
@@ -435,18 +467,16 @@ els.btnSaveRecording.addEventListener('click', async () => {
   const result = await window.asBot.renameRecording(activeId, els.recordingName.value);
   if (!result.ok) {
     appendLog({ time: new Date().toISOString(), level: 'error', message: result.error });
-  } else {
-    appendLog({
-      time: new Date().toISOString(),
-      level: 'success',
-      message: `Saved test: ${result.recording.name}`,
-    });
   }
   await refreshStatus();
 });
 
 els.activityRecordingSelect.addEventListener('change', async () => {
   if (!els.activityRecordingSelect.value) return;
+  const chosen = latestStatus?.macro?.recordings?.find((recording) => recording.id === els.activityRecordingSelect.value);
+  if (chosen?.kind === 'sequence') els.activityModeSelect.value = 'sequence';
+  else if (chosen && els.activityModeSelect.value === 'sequence') els.activityModeSelect.value = 'macro';
+  syncActivityMode();
   const result = await window.asBot.selectRecording(els.activityRecordingSelect.value);
   if (!result.ok) {
     appendLog({ time: new Date().toISOString(), level: 'error', message: result.error });
@@ -483,7 +513,8 @@ els.btnStartTrain.addEventListener('click', async () => {
 
 els.btnStartActivity.addEventListener('click', async () => {
   const durationMinutes = selectedDurationMinutes();
-  const mode = els.activityModeSelect.value === 'macro' ? 'macro' : 'explore';
+  const selectedMode = els.activityModeSelect.value;
+  const mode = selectedMode === 'macro' || selectedMode === 'sequence' ? selectedMode : 'explore';
   if (mode === 'explore') {
     appendLog({
       time: new Date().toISOString(),
@@ -500,7 +531,8 @@ els.btnStartActivity.addEventListener('click', async () => {
   const result = await window.asBot.runActivity({
     durationMinutes,
     mode,
-    recordingId: mode === 'macro' ? els.activityRecordingSelect.value : null,
+    progress: mode === 'macro' && els.progressClicks.checked,
+    recordingId: mode === 'explore' ? null : els.activityRecordingSelect.value,
   });
   if (!result.ok) {
     appendLog({
@@ -534,6 +566,65 @@ els.btnRunTests.addEventListener('click', async () => {
 els.btnStopTests.addEventListener('click', async () => {
   await window.asBot.stopTests();
   await refreshStatus();
+});
+
+function bindAccordion(toggle, body) {
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+    body.hidden = open;
+    toggle.closest('.accordion')?.classList.toggle('collapsed', open);
+  });
+}
+
+function syncActivityMode() {
+  const mode = els.activityModeSelect.value;
+  els.sequenceFields.classList.toggle('hidden', mode !== 'sequence');
+  els.progressWrap.classList.toggle('hidden', mode !== 'macro');
+}
+
+bindAccordion(document.getElementById('targetToggle'), document.getElementById('targetBody'));
+bindAccordion(document.getElementById('sessionToggle'), document.getElementById('sessionBody'));
+els.activityModeSelect.addEventListener('change', syncActivityMode);
+syncActivityMode();
+
+els.btnCaptureClick.addEventListener('click', async () => {
+  els.btnCaptureClick.disabled = true;
+  els.sequenceClickHint.textContent = 'Click the starting cell in OneSpace…';
+  const result = await window.asBot.captureClick();
+  els.btnCaptureClick.disabled = Boolean(latestStatus?.busy);
+  if (!result.ok) {
+    els.sequenceClickHint.textContent = result.error;
+    return;
+  }
+  pendingStartClick = result.click;
+  els.sequenceClickHint.textContent = 'Starting click captured. Save the sequence, then run Programmed sequence.';
+});
+
+els.btnSaveSequence.addEventListener('click', async () => {
+  const result = await window.asBot.saveSequence({
+    name: els.recordingName.value,
+    start: Number(els.sequenceFrom.value),
+    end: Number(els.sequenceTo.value),
+    step: Number(els.sequenceStep.value),
+    template: els.sequenceTemplate.value,
+    keys: [els.sequenceKey.value],
+    startClick: pendingStartClick,
+  });
+  if (!result.ok) {
+    appendLog({ time: new Date().toISOString(), level: 'error', message: result.error });
+    return;
+  }
+  els.activityModeSelect.value = 'sequence';
+  syncActivityMode();
+  await refreshStatus();
+});
+
+els.logFilter.addEventListener('change', () => {
+  logFilter = els.logFilter.value;
+  for (const row of els.log.children) {
+    row.hidden = logFilter !== 'all' && row.dataset.category !== logFilter;
+  }
 });
 
 els.btnClearLog.addEventListener('click', () => {
